@@ -58,3 +58,35 @@ pnpm e2e
 ```
 
 The build checks TypeScript and produces the web bundle in `apps/web/dist`. Vitest runs the SQL migration on PGlite with a minimal simulated auth schema and exercises Hono with a mocked upstream. Playwright uses synthetic provider and API responses at desktop and mobile widths. Set CHROMIUM_PATH to reuse a local Chromium binary. These tests do not exercise hosted Supabase, Google or Cloudflare. Complete step 6 before inviting students.
+
+## Course board
+
+After the membership migration, apply [the course migration](../supabase/migrations/202612180002_courses.sql) in a Supabase project with Storage enabled. It creates a private `course-files` bucket and policies. The local SQL tests simulate the storage metadata tables. They do not upload files to Supabase.
+
+Courses are maintained by an administrator. Replace the example domain with one from the membership setup. This query creates a sample hub for that institution.
+
+```sql
+insert into hive.courses(campus, code, title, topics)
+select campus, 'CS501', 'Machine Learning',
+       array['Maximum likelihood','Linear regression','Clustering']
+from hive.domains where domain = 'students.example.edu'
+on conflict (campus, code) do nothing;
+```
+
+Open **Course feed** and choose a course. Publish a question, sign in as a second student, reply, then return to the first account to accept the answer. Search by answer text, check the solved badge, and verify bookmarks remain personal. A third account from another institution should see neither the post nor its file.
+
+The authenticated endpoint `POST /api/board` takes a JSON action. The database resolves the caller and institution. The private tables have no direct client grants.
+
+| Action | Fields |
+| --- | --- |
+| courses | None |
+| feed | Optional course UUID, topic, q, filter and offset. Returns 20 newest matching posts per page. |
+| publish | course, topic, kind (question or note), title, body and optional attachment path |
+| replies | post UUID |
+| reply | post UUID and body |
+| accept | post and reply UUIDs |
+| vote or save | post UUID and enabled boolean |
+
+Search uses case-insensitive substring matching. Each post can link one PNG, JPEG or PDF. The browser uploads directly under the caller's campus and member IDs. The private bucket caps files at 5 MiB. Only published attachments are readable by members of that institution. Demo files use tab session storage with a 1 MiB limit per file and are also subject to the browser's total quota.
+
+Before a wider rollout, add per-user upload quotas, content inspection and cleanup for uploads left behind when publication fails. File type filters alone do not establish that a file is safe. Course version history, personalized ranking and semantic matching remain future work.

@@ -38,7 +38,13 @@ app.all("/api/*", async (c) => {
     path = c.req.path;
   let rpc: string,
     args: unknown = {};
-  if (path === "/api/join" && method === "POST") rpc = "join_campus";
+  if (path === "/api/board" && method === "POST") {
+    const payload = await c.req.json().catch(() => null);
+    if (!payload || typeof payload.action !== "string")
+      return c.json({ error: "Invalid board action" }, 400);
+    rpc = "course_board";
+    args = { p: payload };
+  } else if (path === "/api/join" && method === "POST") rpc = "join_campus";
   else if (path === "/api/me" && method === "PUT") {
     const data = profile.safeParse(await c.req.json().catch(() => null));
     if (!data.success)
@@ -72,6 +78,8 @@ app.all("/api/*", async (c) => {
   if (!response || response.status >= 500)
     return c.json({ error: "Campus service unavailable" }, 503);
   if (response.status === 401) return c.json({ error: "Sign in again" }, 401);
+  if (rpc === "course_board" && !response.ok)
+    return c.json({ error: "Check your campus access and post details." }, 403);
   if (!response.ok)
     return c.json(
       { error: "Check your verified campus account and membership" },
