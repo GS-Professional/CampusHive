@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Rich, type Props } from "./Board";
+import { Rich } from "./Rich";
+import type { Props } from "./Board";
+import "./board.css";
 import { files } from "./files";
 import Report from "./Report";
 import "./community.css";

@@ -11,7 +11,7 @@
 
 CampusHive is a campus-only platform for asking questions, sharing course material and learning from earlier batches. Each course has a permanent home where students can find explanations by syllabus topic, follow a discussion on a specific page of a PDF, or ask a classmate for help in private.
 
-> **Phase 3 · Local preview available** — Explore the inbox, course feed and profile editor with fictional data. Institutional sign-in requires a configured Supabase project and an approved email domain. Live verification and deployment are pending.
+> **Phase 4 · Local preview available** — Explore course revision, PDF discussions, mentorship, project teams and private chat with fictional data. Institutional sign-in requires a configured Supabase project and an approved email domain. Live verification and deployment are pending.
 
 ## Run the demo
 
@@ -22,7 +22,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local URL and choose **Explore demo**. Choose **Course feed** and open Machine Learning. Expand the likelihood question, accept the suggested answer, then search for “strictly increasing” to find it again. You can also publish a Markdown post, preview equations, vote and bookmark. Open **Inbox**, accept Maya’s request and send a message with an equation or attachment. Demo changes stay in the current tab. See [development and verification](docs/development.md) for database setup, OAuth and tests.
+Open the local URL and choose **Explore demo**. Choose **Course feed** and open Machine Learning. Expand the likelihood question, accept the suggested answer, then search for “strictly increasing” to find it again. You can also publish a Markdown post, preview equations, vote and bookmark. Open **Inbox**, accept Maya’s request and send a message with an equation or attachment. Demo changes stay in the current tab.
+
+To try the academic tools, open **Course feed → Machine Learning → Exam revision**. Mark a topic, start a question about log-likelihood and preview a related answer. Attach a small PDF to a knowledge post, choose **Annotate PDF** and mark a region on a page. Use **Mentors & teams** to explore opportunities. See [development and verification](docs/development.md) for database setup, OAuth and tests.
 
 ## How a question becomes a course resource
 
@@ -46,7 +48,7 @@ The tables describe the intended product, including future features. The [implem
 | Course hubs | Browse by department, programme, course code and semester. Find the syllabus, notes, tutorials, past papers and discussions together. |
 | Topic pages | Open a syllabus topic to see linked questions, worked examples, reference material and contributions from earlier batches. |
 | Personal feed | Follow courses, communities and interests. Save useful posts in private collections. |
-| Search and duplicate suggestions | Filter by topic, term, content type or answer status. See similar questions while composing a post. Start with keyword search and add semantic matching later. |
+| Search and duplicate suggestions | Filter by topic, term, content type or answer status. See similar questions while composing a post. Preview related questions and accepted answers using local term and topic matching. |
 | Revision mode | Work through a syllabus checklist, review saved explanations and previous exam questions, and track revision progress. |
 | Content history | Compare edits, flag outdated material, link corrections and indicate which syllabus versions an explanation covers. |
 
@@ -57,7 +59,7 @@ The tables describe the intended product, including future features. The [implem
 | Q&A | Post a doubt, answer, comment, vote and accept a solution. Course staff can separately endorse an answer. |
 | Knowledge posts | Publish a tutorial, derivation, project write-up or study guide with images, PDFs and permitted source files. |
 | Rich formatting | Use Markdown, LaTeX, highlighted code and tables in posts, answers and chat. Preview diagrams in long-form posts. |
-| PDF discussions | Highlight text or draw a rectangle on a scanned page. Keep a personal annotation or start a shared thread tied to that document version. |
+| PDF discussions | Mark a rectangular region or an entire page, including scanned pages. Keep a personal annotation or start a shared thread tied to that document version. |
 | Anonymous questions | Hide your name on questions and follow-ups. Anonymous questions exclude files. Moderators can identify reported authors. |
 
 ### People and collaboration
@@ -132,7 +134,7 @@ A replacement PDF gets a new version. Existing annotations stay on the original 
 
 ## Implementation tracker
 
-**Next milestone** — Verify institutional sign-in, cross-account Q&A, live chat delivery and private downloads against a hosted test project. Local tests cover the database policies, API and desktop and mobile workflows.
+**Next milestone** — Verify sign-in, live messages, file access, private annotations and staff roles with hosted test accounts. Local tests cover the database policies, API and desktop and mobile workflows.
 
 | Phase | Status | Scope | Completion check |
 | --- | --- | --- | --- |
@@ -140,7 +142,7 @@ A replacement PDF gets a new version. Existing annotations stay on the original 
 | 1 · Foundation | Live verification pending | Workspace, schema, migrations, authentication, profiles, roles and responsive layout | A verified student can sign in and edit a profile. Automated tests reject cross-campus access. |
 | 2 · Course Q&A | Implemented locally, hosted checks pending | Hubs, topic filters, posts, answers, votes, rich text, attachments, feed, bookmarks and keyword search | A second student can find a question, answer it and retrieve the accepted solution by topic. |
 | 3 · Communication | Implemented locally, hosted checks pending | Chat requests, private files, notifications, aliases, reports and blocking | Two consenting users can reconnect and recover messages. A third user cannot read the chat or its files. |
-| 4 · Academic tools | Planned | PDF discussions, revision mode, content history, semantic suggestions, staff endorsements, mentorship and team discovery | A new batch can find an earlier solution and open its original source after a syllabus change. |
+| 4 · Academic tools | Implemented locally, hosted checks pending | PDF discussions, revision mode, content history, related questions, staff endorsements, mentorship and team discovery | A new batch can find an earlier solution and open its original source after a syllabus change. |
 | 5 · Collaboration and release | Planned | Live rooms, installable app, themes, accessibility, performance, demo data and deployment | Two clients can collaborate, the public demo is isolated and the end-to-end test suite passes. |
 
 The first campus pilot depends on hosted access checks and upload safeguards. Useful measures include time to first answer, the share of questions resolved and how often a student finds a helpful answer from an earlier semester.

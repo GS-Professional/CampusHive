@@ -35,18 +35,22 @@ export function files(
     if (error) throw error;
     return path;
   }
+  async function read(path: string) {
+    let blob: Blob;
+    if (demo) {
+      const data = sessionStorage.getItem("file:" + path);
+      if (!data) throw Error("Demo file expired");
+      blob = await (await fetch(data)).blob();
+    } else {
+      const { data, error } = await bucket!.download(path);
+      if (error) throw error;
+      blob = data;
+    }
+    return blob;
+  }
   async function download(path: string) {
     try {
-      let blob: Blob;
-      if (demo) {
-        const data = sessionStorage.getItem("file:" + path);
-        if (!data) throw Error("Demo file expired");
-        blob = await (await fetch(data)).blob();
-      } else {
-        const { data, error } = await bucket!.download(path);
-        if (error) throw error;
-        blob = data;
-      }
+      const blob = await read(path);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "attachment." + path.split(".").pop();
@@ -56,5 +60,5 @@ export function files(
       fail((e as Error).message);
     }
   }
-  return { upload, download };
+  return { upload, download, read };
 }

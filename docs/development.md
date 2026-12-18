@@ -89,7 +89,7 @@ The authenticated endpoint `POST /api/board` takes a JSON action. The database r
 
 Search uses case-insensitive substring matching. Each post can link one PNG, JPEG or PDF. The browser uploads directly under the caller's campus and member IDs. The private bucket caps files at 5 MiB. Only published attachments are readable by members of that institution. Demo files use tab session storage with a 1 MiB limit per file and are also subject to the browser's total quota.
 
-Before a wider rollout, add per-user upload quotas, content inspection and cleanup for uploads left behind when publication fails. File type filters alone do not establish that a file is safe. Course version history, personalized ranking and semantic matching remain future work.
+Before a wider rollout, add per-user upload quotas, content inspection and cleanup for uploads left behind when publication fails. File type filters alone do not establish that a file is safe. The academic tools migration adds version history and local related-question matching. Personalized feed ranking remains future work.
 
 ## Communication and moderation
 
@@ -121,3 +121,30 @@ Per-minute limits are 40 messages, five requests, five reports, 15 blocks and 15
 5. Publish an anonymous question and follow up. Inspect the other student's feed and replies for author identifiers. Confirm attachments are unavailable for anonymous questions.
 
 The browser demo uses fictional peers and session storage. It does not send reports, connect to another browser or simulate live delivery. SQL tests use local PostgreSQL with simulated authentication and storage metadata.
+
+## Academic tools
+
+Apply [the fourth migration](../supabase/migrations/202612180004_academics.sql) after the first three. It snapshots the topic list for every existing course. Subsequent inserts and changes to `hive.courses.topics` create dated syllabus snapshots automatically. The database administrator maintains course topics. Preserve the wording of unchanged topics because progress and matching use the course ID and exact topic label. A renamed topic starts a new checklist entry. Earlier posts remain accessible through archived topic filters.
+
+### Student workflows
+
+- Select a course and expand **Exam revision**. Each checkbox belongs to one student. Filter a topic by all posts, unresolved questions or bookmarks. **Previous exam paper** publishes a knowledge post with the searchable `[PYQ]` prefix.
+- Start typing a question title. The browser ranks the newest 500 questions in that course by normalized words, topic matches and cosine similarity between word occurrence vectors. The preview includes the accepted answer when available. This ranking uses no external model or API and may miss paraphrases, especially for a new course.
+- On your own post, choose **Edit & history** to revise the body. Older bodies remain visible to campus readers. The database rejects a second writer's stale version. Existing attachments remain immutable through the app. Publish a revised PDF as a new post so the original page anchors stay intact.
+- Open **Annotate PDF** on a course PDF, drag a rectangle or mark the whole page and add a note. Notes default to private. Uncheck the box to share the selection with campus and enable discussion. Shared annotations display the contributor's name. The viewer stores page-relative coordinates on a 10,000-unit grid. It works on scans without text recognition. It does not extract selected text or modify the original PDF.
+- Under **Mentors & teams**, publish an offer or project, search by skill, request a place, or review incoming applications. A listing owner can pause requests. Acceptance triggers an in-app notification and does not give access to chat. Contact still requires a separate invitation in Inbox.
+
+### Access and verification
+
+All academic actions use `POST /api/academic` with a user token. The database verifies membership, resolves ownership and scopes reads to the institution. Staff endorsements are available to campus TA and faculty roles, independent of a student's accepted answer. Only the staff member who added an endorsement can remove their own. Other endorsements may keep the badge visible.
+
+| Actions | Scope |
+| --- | --- |
+| study, progress, candidates | Course syllabus snapshots, personal checklist and candidate question titles |
+| preview, history, edit | Campus-visible content, author-only revision with expected version |
+| pins, annotate, respond | PDF page and region. Only public annotations can receive replies. |
+| badges, endorse | Staff endorsements on answers by other users |
+| directory, list, availability | Campus listings and owner controls |
+| apply, decide | Same-campus applications and owner-only decisions |
+
+Before a campus pilot, test with two student accounts, a TA and an account from another campus. Verify that only the author can see a private note. Share a second region and reply from the other student account. Change the syllabus, reopen the original PDF from the archived topic and check both page anchors. Verify staff endorsement, request decisions and delivery of the corresponding notifications. Repeat with the other campus account to confirm denial. Hosted checks are still pending. The demo does not simulate multiple simultaneous students or privileged staff roles.
