@@ -101,3 +101,24 @@ it("reports optimistic edit conflicts without exposing SQL", async () => {
     expect.objectContaining({ method: "POST" }),
   );
 });
+it("preserves room access denial without returning upstream details", async () => {
+  const mock = vi.fn(
+    async () => new Response("private db error", { status: 403 }),
+  );
+  vi.stubGlobal("fetch", mock);
+  const response = await app.request(
+    "/api/rooms",
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "pull", room: "test" }),
+    },
+    env,
+  );
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ error: "Room access revoked" });
+  expect(mock).toHaveBeenCalledWith(
+    new URL("https://db.test/rest/v1/rpc/collaboration"),
+    expect.objectContaining({ method: "POST" }),
+  );
+});

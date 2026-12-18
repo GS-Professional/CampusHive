@@ -5,8 +5,9 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "vite apps/web",
-    "build": "tsc --noEmit && vite build apps/web",
+    "build": "tsc --noEmit && vite build apps/web && node scripts/build-sw.mjs",
     "test": "vitest run",
+    "check:pwa": "node scripts/check-pwa.mjs",
     "e2e": "playwright test"
   },
   "devDependencies": {

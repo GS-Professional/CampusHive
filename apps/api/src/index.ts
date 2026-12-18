@@ -39,7 +39,8 @@ app.all("/api/*", async (c) => {
   let rpc: string,
     args: unknown = {};
   if (
-    (path === "/api/academic" ||
+    (path === "/api/rooms" ||
+      path === "/api/academic" ||
       path === "/api/board" ||
       path === "/api/community") &&
     method === "POST"
@@ -47,11 +48,13 @@ app.all("/api/*", async (c) => {
     const payload = await c.req.json().catch(() => null);
     if (!payload || typeof payload.action !== "string")
       return c.json({ error: "Invalid board action" }, 400);
-    rpc = path.endsWith("academic")
-      ? "academic"
-      : path.endsWith("community")
-        ? "community"
-        : "course_board";
+    rpc = path.endsWith("rooms")
+      ? "collaboration"
+      : path.endsWith("academic")
+        ? "academic"
+        : path.endsWith("community")
+          ? "community"
+          : "course_board";
     args = { p: payload };
   } else if (path === "/api/join" && method === "POST") rpc = "join_campus";
   else if (path === "/api/me" && method === "PUT") {
@@ -89,6 +92,10 @@ app.all("/api/*", async (c) => {
   if (response.status === 401) return c.json({ error: "Sign in again" }, 401);
   if (response.status === 429)
     return c.json({ error: "Too many actions. Try again in a minute." }, 429);
+  if (rpc === "collaboration" && !response.ok)
+    return response.status === 403
+      ? c.json({ error: "Room access revoked" }, 403)
+      : c.json({ error: "Invalid room update" }, 400);
   if (rpc === "academic" && !response.ok)
     return response.status === 409
       ? c.json({ error: "Content changed. Reopen and retry." }, 409)

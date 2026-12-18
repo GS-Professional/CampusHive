@@ -228,3 +228,143 @@ textarea {
     padding-inline: 8px;
   }
 }
+header {
+  flex-wrap: wrap;
+}
+.appearance {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+select {
+  font: inherit;
+  background: transparent;
+  border: 1px solid #829995;
+  border-radius: 10px;
+  color: inherit;
+  padding: 8px;
+}
+nav.actions {
+  gap: 6px;
+  border-bottom: 1px solid #b9cdc7;
+  padding-bottom: 14px;
+}
+nav.actions button {
+  font-size: 15px;
+}
+html[data-theme="Dark"],
+html[data-theme="AMOLED"] {
+  color-scheme: dark;
+  --bg: #0c191a;
+  --panel: #132625;
+  --line: #405654;
+  --field: #102120;
+  --text: #f2f5ef;
+  --light: #b8ceca;
+  --accent: #ffca69;
+}
+html[data-theme="AMOLED"] {
+  --bg: #000;
+  --panel: #000;
+  --field: #090909;
+  --line: #374141;
+}
+html:is([data-theme="Dark"], [data-theme="AMOLED"]) {
+  body {
+    background: var(--bg);
+    color: var(--text);
+  }
+  header,
+  article,
+  form,
+  .study,
+  details.study {
+    background: var(--panel);
+    color: var(--text);
+    border-color: var(--line);
+  }
+  nav.actions,
+  .study .actions,
+  .community details {
+    border-color: var(--line);
+  }
+  input,
+  textarea,
+  select,
+  .board select {
+    background: var(--field);
+    color: var(--text);
+    border-color: var(--line);
+  }
+  p,
+  .hint,
+  header span {
+    color: var(--light);
+  }
+  a,
+  .plain,
+  em,
+  .road svg {
+    color: var(--accent);
+  }
+  [role="alert"] {
+    color: #ffab99;
+  }
+  .badge,
+  .community .history .mine {
+    color: #ceffe9;
+    background: #164237;
+  }
+  .tag,
+  .community .history .theirs {
+    color: #ffe5b4;
+    background: #493917;
+  }
+  .preview {
+    background: linear-gradient(#77501d 94px, var(--panel) 94px);
+  }
+  .avatar {
+    border-color: var(--panel);
+  }
+  .source,
+  .sketch {
+    color-scheme: light;
+  }
+  .pdfarea {
+    color: #222;
+  }
+  button:not(.plain, .pen) {
+    background: #17594e;
+    color: white;
+  }
+  button:enabled:hover:not(.pen) {
+    background: #296e60;
+    color: white;
+  }
+  .workgrid .pen[aria-pressed="true"] {
+    outline-color: var(--accent);
+  }
+}
+@media (max-width: 580px) {
+  header {
+    gap: 5px;
+    padding: 12px 4%;
+  }
+  header > span {
+    display: none;
+  }
+  header .plain {
+    font-size: 13px;
+    gap: 3px;
+    padding: 8px 3px;
+  }
+  .appearance select {
+    font-size: 13px;
+    padding: 7px 3px;
+  }
+  nav.actions button {
+    padding: 10px;
+    font-size: 14px;
+  }
+}

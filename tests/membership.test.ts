@@ -62,6 +62,9 @@ beforeAll(async () => {
   await db.exec(
     readFileSync("supabase/migrations/202612180004_academics.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/202612180005_rooms.sql", "utf8"),
+  );
 }, 30000);
 afterAll(() => db.close());
 it("shows campus peers but hides other campuses in RPC and direct queries", async () => {
@@ -436,3 +439,73 @@ it.each(["mentor", "project"])(
     ).toBe("accepted");
   },
 );
+
+async function collaborate(action: string, data: object) {
+  return (
+    await db.query<{ v: any }>("select public.collaboration($1) v", [
+      JSON.stringify({ action, ...data }),
+    ])
+  ).rows[0].v;
+}
+it("limits collaboration to an accepted pair, deduplicates retries and revokes blocked access", async () => {
+  await db.exec("reset role");
+  for (const id of [10, 11, 12]) {
+    const uid = "00000000-0000-4000-8000-0000000000" + id;
+    await db.query("insert into auth.users values ($1,$2,now())", [
+      uid,
+      id + "@north.test",
+    ]);
+    await db.exec(
+      `set role authenticated;set request.jwt.claim.sub='${uid}';select public.join_campus();reset role`,
+    );
+  }
+  const switchTo = async (id: number) =>
+    db.exec(
+      `reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-0000000000${id}'`,
+    );
+  await switchTo(10);
+  const { id: post } = await board({
+    action: "publish",
+    kind: "question",
+    course: user(7),
+    topic: "MLE",
+    title: "Room test",
+    body: "Explain",
+  });
+  const peer = "00000000-0000-4000-8000-000000000011";
+  const author = "00000000-0000-4000-8000-000000000010";
+  await community("request", undefined, { peer });
+  await expect(collaborate("open", { post, peer })).rejects.toThrow();
+  await switchTo(11);
+  await community("accept", undefined, { peer: author });
+  const { id: room } = await collaborate("open", { peer: author, post });
+  const update = { room, nonce: user(7), delta: "AQID" };
+  await collaborate("push", update);
+  await collaborate("push", update);
+  await switchTo(10);
+  expect((await collaborate("open", { peer, post })).id).toBe(room);
+  const rows = await collaborate("pull", { room });
+  expect(rows).toHaveLength(1);
+  await collaborate("push", { ...update, delta: "BAUG" });
+  expect(
+    (await collaborate("pull", { room, after: rows[0].seq }))[0].delta,
+  ).toBe("BAUG");
+  expect(
+    (await db.query("select * from public.room_signals")).rows,
+  ).toHaveLength(1);
+  for (const outsider of [12, 3]) {
+    if (outsider === 3) await login(3);
+    else await switchTo(12);
+    expect(await collaborate("list", {})).toEqual([]);
+    expect(
+      (await db.query("select * from public.room_signals")).rows,
+    ).toHaveLength(0);
+    await expect(collaborate("pull", { room })).rejects.toThrow();
+    await expect(collaborate("push", update)).rejects.toThrow();
+  }
+  await switchTo(10);
+  await community("block", undefined, { peer });
+  await switchTo(11);
+  await expect(collaborate("pull", { room })).rejects.toThrow();
+  expect(await collaborate("list", {})).toEqual([]);
+});
