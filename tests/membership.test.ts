@@ -44,6 +44,21 @@ beforeAll(async () => {
       await db.exec("select public.join_campus();reset role");
     }
   }
+  await db.exec(`reset role;create schema storage;
+ create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+ create table storage.objects(bucket_id text,name text);
+ alter table storage.objects enable row level security;
+ grant usage on schema storage to authenticated;
+ grant select,insert on storage.objects to authenticated;`);
+  await db.exec(
+    readFileSync("supabase/migrations/202612180002_courses.sql", "utf8"),
+  );
+  await db.exec(
+    `insert into hive.courses values ('${user(7)}','${user(8)}','ML','Learning',array['MLE']);`,
+  );
+  await db.exec(
+    readFileSync("supabase/migrations/202612180003_community.sql", "utf8"),
+  );
 }, 30000);
 afterAll(() => db.close());
 it("shows campus peers but hides other campuses in RPC and direct queries", async () => {
@@ -112,18 +127,6 @@ async function board(p: object) {
   ).rows[0].value;
 }
 it("runs a cross-batch thread and protects files, marks and answer acceptance", async () => {
-  await db.exec(`reset role;create schema storage;
- create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
- create table storage.objects(bucket_id text,name text);
- alter table storage.objects enable row level security;
- grant usage on schema storage to authenticated;
- grant select,insert on storage.objects to authenticated;`);
-  await db.exec(
-    readFileSync("supabase/migrations/202612180002_courses.sql", "utf8"),
-  );
-  await db.exec(
-    `insert into hive.courses values ('${user(7)}','${user(8)}','ML','Learning',array['MLE']);`,
-  );
   await login(1);
   const course = (await board({ action: "courses" }))[0].id;
   const attachment = [user(8), user(1), user(7) + ".pdf"].join("/");
@@ -177,4 +180,133 @@ it("runs a cross-batch thread and protects files, marks and answer acceptance", 
       board({ action, post, reply, body: "Hi", enabled: true }),
     ).rejects.toThrow();
   await expect(board({ ...draft, attachment: null })).rejects.toThrow();
+});
+async function community(action: string, peer?: number, extra: object = {}) {
+  return (
+    await db.query<{ v: any }>("select public.community($1) v", [
+      JSON.stringify({ action, peer: peer ? user(peer) : undefined, ...extra }),
+    ])
+  ).rows[0].v;
+}
+it("requires recipient consent and revokes chat and file access on block", async () => {
+  await login(1);
+  await expect(community("request", 3)).rejects.toThrow();
+  await community("request", 2);
+  await expect(community("accept", 2)).rejects.toThrow();
+  await expect(community("send", 2, { body: "Hi" })).rejects.toThrow();
+  await login(2);
+  expect(
+    (await community("inbox")).people.find((m: any) => m.id === user(1)).state,
+  ).toBe("incoming");
+  await community("accept", 1);
+  const attachment = user(2) + "/" + user(7) + ".png";
+  await db.query("insert into storage.objects values('chat-files',$1)", [
+    attachment,
+  ]);
+  await community("send", 1, { body: "Hello", attachment });
+  await db.exec(
+    "reset role;insert into auth.users values ('" +
+      user(0) +
+      "','visitor@north.test',now())",
+  );
+  await login(0);
+  await db.exec("select public.join_campus()");
+  await expect(community("history", 1)).rejects.toThrow();
+  await expect(community("history", 2)).rejects.toThrow();
+  expect(
+    (
+      await db.query(
+        "select * from storage.objects where bucket_id='chat-files'",
+      )
+    ).rows,
+  ).toHaveLength(0);
+  expect(
+    (await db.query("select * from public.hive_alerts")).rows,
+  ).toHaveLength(0);
+  await login(2);
+  const files = async () =>
+    (
+      await db.query(
+        "select * from storage.objects where bucket_id='chat-files'",
+      )
+    ).rows;
+  await login(1);
+  const [message] = await community("history", 2);
+  expect(message.body).toBe("Hello");
+  expect(await files()).toHaveLength(1);
+  await community("report", undefined, {
+    message: message.id,
+    reason: "Review please",
+  });
+  await expect(community("reports")).rejects.toThrow();
+  await login(3);
+  expect(await files()).toHaveLength(0);
+  await expect(community("history", 2)).rejects.toThrow();
+  await expect(
+    community("report", undefined, { message: message.id, reason: "guess" }),
+  ).rejects.toThrow();
+  expect(
+    (await db.query("select * from public.hive_alerts")).rows,
+  ).toHaveLength(0);
+  await login(1);
+  await community("block", 2);
+  expect(await files()).toHaveLength(0);
+  await login(2);
+  await expect(community("send", 1, { body: "blocked" })).rejects.toThrow();
+  await expect(community("request", 1)).rejects.toThrow();
+  await login(1);
+  await community("unblock", 2);
+  await expect(community("history", 2)).rejects.toThrow();
+  await community("request", 2);
+  await login(2);
+  await community("decline", 1);
+  await login(1);
+  await expect(community("request", 2)).rejects.toThrow();
+});
+it("redacts anonymous authors, including follow-ups, and restricts moderation", async () => {
+  await login(1);
+  const draft = {
+    action: "publish",
+    anonymous: true,
+    course: user(7),
+    kind: "question",
+    topic: "MLE",
+    title: "Anonymous topic",
+    body: "Example",
+  };
+  const { id: post } = await board(draft);
+  await board({ action: "reply", post, body: "More detail" });
+  await login(2);
+  const rows = await board({ action: "feed", q: "Anonymous topic" });
+  const replies = await board({ action: "replies", post });
+  expect(rows[0].writer).toBe("Anonymous asker");
+  expect(replies[0].writer).toBe("Anonymous asker");
+  expect(JSON.stringify([rows, replies])).not.toContain(user(1));
+  await community("report", undefined, { post, reason: "Check this question" });
+  await db.exec(
+    `reset role;insert into auth.users values ('${user(4)}'::uuid,'four@north.test',now()) on conflict(id) do update set email=excluded.email;`,
+  );
+  await login(4);
+  await db.exec("select public.join_campus()");
+  expect((await community("inbox")).alerts).toHaveLength(0);
+  await expect(community("history", 1)).rejects.toThrow();
+  await db.exec(
+    `reset role;update hive.members set role='moderator' where id='${user(4)}'`,
+  );
+  await login(4);
+  const reports = await community("reports");
+  const report = reports.find((r: any) => r.reason === "Check this question");
+  expect(report.subject).toBe(user(1));
+  await community("resolve", undefined, { report: report.id });
+  await expect(
+    community("suspend", undefined, { report: report.id }),
+  ).rejects.toThrow();
+});
+it("enforces transactional rate limits for successful actions", async () => {
+  await login(1);
+  await db.exec("reset role;begin;select hive.charge('example',1)");
+  await expect(db.exec("select hive.charge('example',1)")).rejects.toThrow(
+    "Slow down",
+  );
+  await db.exec("rollback");
 });

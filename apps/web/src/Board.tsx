@@ -1,3 +1,5 @@
+import { files } from "./files";
+import Report from "./Report";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Markdown from "react-markdown";
@@ -22,7 +24,7 @@ import {
 } from "./demo";
 import "./board.css";
 
-function Rich({ text }: { text: string }) {
+export function Rich({ text }: { text: string }) {
   return (
     <div className="rich">
       <Markdown
@@ -71,7 +73,7 @@ function Message({ label }: { label: string }) {
     </>
   );
 }
-type Props = {
+export type Props = {
   user: { id: string; name: string; campus?: string; institution: string };
   client: SupabaseClient | null;
   request: (path: string, method: string, body: object) => Promise<unknown>;
@@ -93,7 +95,15 @@ export default function Board({ user, client, request }: Props) {
   const [error, fail] = useState("");
   const [revision, refresh] = useState(0);
   const selected = courses.find((c) => c.id === course);
-  const bucket = client?.storage.from("course-files");
+  const { upload, download } = files(
+    client,
+    demo,
+    false,
+    user.campus + "/" + user.id,
+    fail,
+  );
+  const [anonymous, mask] = useState(false);
+  const [kind, setKind] = useState("question");
   async function run<T>(cmd: Command): Promise<T> {
     return (
       demo ? localBoard(cmd, user.name) : await request("board", "POST", cmd)
@@ -178,55 +188,6 @@ export default function Board({ user, client, request }: Props) {
       await run(cmd);
     });
   }
-  async function upload(file: File) {
-    const ext = (
-      {
-        "application/pdf": "pdf",
-        "image/jpeg": "jpg",
-        "image/png": "png",
-      } as Record<string, string>
-    )[file.type];
-    if (!ext || file.size > 5242880)
-      throw Error("Use a PDF, JPEG or PNG up to 5 MiB.");
-    const id = crypto.randomUUID() + "." + ext;
-    if (demo) {
-      if (file.size > 1024 * 1024)
-        throw Error("Demo files are limited to 1 MiB.");
-      const data = await new Promise<string>((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(String(r.result));
-        r.onerror = () => reject(Error("File unavailable"));
-        r.readAsDataURL(file);
-      });
-      sessionStorage.setItem("file:" + id, data);
-      return id;
-    }
-    const path = user.campus + "/" + user.id + "/" + id;
-    const { error } = await bucket!.upload(path, file);
-    if (error) throw error;
-    return path;
-  }
-  async function download(path: string) {
-    try {
-      let blob: Blob;
-      if (demo) {
-        const data = sessionStorage.getItem("file:" + path);
-        if (!data) throw Error("Demo file expired");
-        blob = await (await fetch(data)).blob();
-      } else {
-        const { data, error } = await bucket!.download(path);
-        if (error) throw error;
-        blob = data;
-      }
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "attachment." + path.split(".").pop();
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    } catch (e) {
-      fail((e as Error).message);
-    }
-  }
   return (
     <section className="board">
       <aside>
@@ -256,6 +217,8 @@ export default function Board({ user, client, request }: Props) {
                 if (!course && !writing) choose(courses[0].id);
                 reset();
                 write(!writing);
+                mask(false);
+                setKind("question");
               }}
             >
               {writing ? (
@@ -280,9 +243,11 @@ export default function Board({ user, client, request }: Props) {
                 const title = String(data.get("title")).trim(),
                   body = String(data.get("body")).trim();
                 if (!title || !body) throw Error("Add a title and message.");
-                const attachment = file.size ? await upload(file) : undefined;
+                const attachment =
+                  !anonymous && file.size ? await upload(file) : undefined;
                 await run({
                   action: "publish",
+                  anonymous,
                   kind: String(data.get("kind")),
                   title,
                   body,
@@ -291,6 +256,8 @@ export default function Board({ user, client, request }: Props) {
                   attachment,
                 });
                 write(false);
+                mask(false);
+                setKind("question");
                 search("");
                 setTopic("");
                 setFilter("all");
@@ -317,7 +284,14 @@ export default function Board({ user, client, request }: Props) {
               </label>
               <label>
                 Post type
-                <select name="kind">
+                <select
+                  name="kind"
+                  value={kind}
+                  onChange={(e) => {
+                    setKind(e.target.value);
+                    mask(false);
+                  }}
+                >
                   <option value="question">Question</option>
                   <option value="note">Knowledge post</option>
                 </select>
@@ -339,10 +313,29 @@ export default function Board({ user, client, request }: Props) {
                 <input required name="title" maxLength={160} />
               </label>
               <Message label="Message" />
+              {kind === "question" && (
+                <label>
+                  <input
+                    style={{ display: "inline", width: "auto" }}
+                    type="checkbox"
+                    checked={anonymous}
+                    onChange={(e) => mask(e.target.checked)}
+                  />{" "}
+                  Ask anonymously
+                </label>
+              )}
+              {anonymous && (
+                <span className="hint">
+                  Your name is hidden on this thread, including follow-ups.
+                  Moderators can identify reported authors. Leave personal
+                  details out of your question. File uploads are disabled.
+                </span>
+              )}
               <label>
                 Attachment · PDF, PNG or JPG up to {demo ? 1 : 5} MiB
                 <input
                   type="file"
+                  disabled={anonymous}
                   name="file"
                   accept="application/pdf,image/png,image/jpeg"
                 />
@@ -428,6 +421,13 @@ export default function Board({ user, client, request }: Props) {
                   {t.writer} · {new Date(t.created).toLocaleDateString()}
                 </span>
                 <Rich text={t.body} />
+                {t.author !== user.id && (
+                  <Report
+                    demo={demo}
+                    request={request}
+                    target={{ post: t.id }}
+                  />
+                )}
                 {t.attachment && (
                   <button
                     className="plain"
@@ -478,6 +478,11 @@ export default function Board({ user, client, request }: Props) {
                       <div className="reply" key={r.id}>
                         <strong>{r.writer}</strong>
                         <Rich text={r.body} />
+                        <Report
+                          demo={demo}
+                          request={request}
+                          target={{ reply: r.id }}
+                        />
                         {t.accepted === r.id ? (
                           <span className="badge">
                             <Check size={15} /> Accepted answer

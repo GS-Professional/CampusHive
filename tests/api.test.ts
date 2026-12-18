@@ -61,3 +61,24 @@ it("forwards campus feed filters through the authenticated RPC", async () => {
     expect.objectContaining({ body: JSON.stringify({ p: payload }) }),
   );
 });
+it("routes messages through the community RPC and preserves rate limits", async () => {
+  const upstream = vi.fn(
+    async () => new Response("internal text", { status: 429 }),
+  );
+  vi.stubGlobal("fetch", upstream);
+  const response = await app.request(
+    "/api/community",
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "send", body: "hello" }),
+    },
+    env,
+  );
+  expect(response.status).toBe(429);
+  expect(await response.text()).not.toContain("internal text");
+  expect(upstream).toHaveBeenCalledWith(
+    new URL("https://db.test/rest/v1/rpc/community"),
+    expect.objectContaining({ method: "POST" }),
+  );
+});
