@@ -1,0 +1,74 @@
+.rooms article {
+  padding: 20px;
+  margin: 14px 0;
+}
+.rooms h2 {
+  margin-right: auto;
+}
+.rooms h3 {
+  margin: 18px 0;
+}
+.rooms button {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.workgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.workgrid > section {
+  min-width: 0;
+}
+.workgrid .actions {
+  min-height: 74px;
+}
+.source,
+.sketch {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #b3cbc5;
+  background: white;
+  color: #193938;
+}
+.source .cm-editor {
+  height: clamp(230px, 33vw, 355px);
+  font-size: 15px;
+}
+.source .cm-scroller {
+  overflow: auto;
+}
+.source .cm-content {
+  caret-color: black;
+}
+.source:focus-within {
+  outline: 3px solid #d98322;
+}
+.sketch {
+  width: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+  background-image: radial-gradient(#cad7d5 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.workgrid .pen {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: 50%;
+}
+.pen[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+  color: inherit;
+}
+.workgrid .plain {
+  padding: 6px;
+}
+@media (max-width: 840px) {
+  .workgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

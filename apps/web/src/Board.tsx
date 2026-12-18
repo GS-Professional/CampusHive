@@ -63,7 +63,12 @@ export type Props = {
   client: SupabaseClient | null;
   request: (path: string, method: string, body: object) => Promise<unknown>;
 };
-export default function Board({ user, client, request }: Props) {
+export default function Board({
+  user,
+  client,
+  request,
+  openRoom,
+}: Props & { openRoom: (post: Post) => void }) {
   const demo = user.id === "demo";
   const [courses, setCourses] = useState<Course[]>([]);
   const [course, choose] = useState("");
@@ -454,6 +459,11 @@ export default function Board({ user, client, request }: Props) {
                   {t.writer} · {new Date(t.created).toLocaleDateString()}
                 </span>
                 <Rich text={t.body} />
+                {t.kind === "question" && (
+                  <button className="plain" onClick={() => openRoom(t)}>
+                    Start doubt room
+                  </button>
+                )}
                 <Editions
                   ask={ask}
                   post={t}

@@ -1,3 +1,4 @@
+import Appearance from "./Appearance";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
@@ -18,6 +19,8 @@ import "./style.css";
 import { lazy, Suspense } from "react";
 const Community = lazy(() => import("./Community"));
 const Opportunities = lazy(() => import("./Opportunities"));
+import type { Post } from "./demo";
+const Rooms = lazy(() => import("./Rooms"));
 const Board = lazy(() => import("./Board"));
 
 const {
@@ -61,7 +64,10 @@ async function request(path: string, method = "GET", body?: object) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();
-  if (!response.ok) throw Error(data.error || "Unable to reach your campus.");
+  if (!response.ok)
+    throw Object.assign(Error(data.error || "Unable to reach your campus."), {
+      status: response.status,
+    });
   return data;
 }
 
@@ -70,7 +76,19 @@ function App() {
   const [busy, setBusy] = useState(Boolean(client));
   const [error, setError] = useState("");
   const [signed, setSigned] = useState(false);
-  const [tab, setTab] = useState("profile");
+  const [tab, change] = useState("profile");
+  const [source, setSource] = useState<Post | null>(null);
+  const [dirty, unsaved] = useState(false);
+  function setTab(name: string) {
+    if (
+      dirty &&
+      !confirm("Room edits are still unsynced. Leave and discard them?")
+    )
+      return false;
+    unsaved(false);
+    change(name);
+    return true;
+  }
   const demo = person?.id === "demo";
   useEffect(() => {
     if (!client) return;
@@ -87,6 +105,9 @@ function App() {
       currentUser = session?.user.id;
       const cycle = ++generation;
       setSigned(Boolean(session));
+      setSource(null);
+      unsaved(false);
+      change("profile");
       setPerson(null);
       setBusy(Boolean(session));
       if (!session) return;
@@ -125,7 +146,8 @@ function App() {
     }
   }
   async function leave() {
-    setTab("profile");
+    if (!setTab("profile")) return;
+    setSource(null);
     if (!demo && client) {
       const { error } = await client.auth.signOut({ scope: "local" });
       if (error) {
@@ -143,6 +165,7 @@ function App() {
         <strong>
           <Hexagon fill="#ffb62e" strokeWidth={2.6} /> CampusHive
         </strong>
+        <Appearance />
         {person || signed ? (
           <button className="plain" onClick={leave}>
             <LogOut size={16} />
@@ -183,8 +206,24 @@ function App() {
               >
                 Mentors & teams
               </button>
+              <button
+                className={tab === "rooms" ? "" : "plain"}
+                onClick={() => setTab("rooms")}
+              >
+                Rooms
+              </button>
             </nav>
-            {tab === "teams" ? (
+            {tab === "rooms" ? (
+              <Suspense fallback={<p>Loading rooms…</p>}>
+                <Rooms
+                  user={person}
+                  source={source}
+                  dirty={unsaved}
+                  request={request}
+                  client={client}
+                />
+              </Suspense>
+            ) : tab === "teams" ? (
               <Suspense fallback={<p>Loading directory…</p>}>
                 <Opportunities
                   key={person.id}
@@ -205,6 +244,10 @@ function App() {
             ) : tab === "board" ? (
               <Suspense fallback={<p>Opening courses…</p>}>
                 <Board
+                  openRoom={(p) => {
+                    setSource(p);
+                    setTab("rooms");
+                  }}
                   key={person.id}
                   user={person}
                   request={request}
@@ -431,3 +474,10 @@ function Editor({
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .catch(() => console.warn("Offline mode unavailable"));
+  });
+}
