@@ -1,0 +1,23 @@
+{
+  "name": "campushive",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "vite apps/web",
+    "build": "tsc --noEmit && vite build apps/web",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.56.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/node": "^24",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.0",
+    "prettier": "^3.6.0"
+  }
+}

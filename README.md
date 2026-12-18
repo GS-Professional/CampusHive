@@ -11,7 +11,18 @@
 
 CampusHive is a campus-only platform for asking questions, sharing course material and learning from earlier batches. Each course has a permanent home where students can find explanations by syllabus topic, follow a discussion on a specific page of a PDF, or ask a classmate for help in private.
 
-> **Project status** — Design stage. This repository documents the product and proposed architecture. There is no runnable application or live deployment yet.
+> **Phase 1 · Local preview available** — Try the profile editor with fictional data. Institutional sign-in requires a configured Supabase project and an approved email domain. Live verification and deployment are pending.
+
+## Run the demo
+
+With Node.js 24 and pnpm 11.25.0 installed, run the following from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open the local URL and choose **Explore demo**. Edit your profile, preview changes and save them in the current tab. See [development and verification](docs/development.md) for database setup, OAuth and tests.
 
 ## How a question becomes a course resource
 
@@ -26,7 +37,7 @@ A private discussion stays between its participants. They can agree to share a s
 
 ## Features
 
-The following capabilities are planned. The [implementation tracker](#implementation-tracker) groups them by delivery milestone.
+The tables describe the intended product, including future features. The [implementation tracker](#implementation-tracker) groups them by delivery milestone.
 
 ### Course hubs and discovery
 
@@ -121,12 +132,12 @@ A replacement PDF gets a new version. Existing annotations stay on the original 
 
 ## Implementation tracker
 
-**Next milestone** — Build the first sign-in flow and prove that students from one institution cannot access another institution's data.
+**Next milestone** — Verify sign-in and profile persistence with a live test institution. The responsive editor, Hono endpoints and membership migration are implemented. Local tests cover profile ownership and campus isolation.
 
 | Phase | Status | Scope | Completion check |
 | --- | --- | --- | --- |
 | 0 · Project brief | Complete | Product scope, concept artwork, architecture and roadmap | A contributor can identify the first milestone and its acceptance criteria. |
-| 1 · Foundation | Planned | Workspace, schema, migrations, authentication, profiles, roles and responsive layout | A verified student can sign in and edit a profile. Automated tests reject cross-campus access. |
+| 1 · Foundation | Live verification pending | Workspace, schema, migrations, authentication, profiles, roles and responsive layout | A verified student can sign in and edit a profile. Automated tests reject cross-campus access. |
 | 2 · Course Q&A | Planned | Hubs, topic pages, posts, answers, votes, rich text, attachments, feed, bookmarks and keyword search | A second student can find a question, answer it and retrieve the accepted solution by topic. |
 | 3 · Communication | Planned | Chat requests, private files, notifications, aliases, reports and blocking | Two consenting users can reconnect and recover messages. A third user cannot read the chat or its files. |
 | 4 · Academic tools | Planned | PDF discussions, revision mode, content history, semantic suggestions, staff endorsements, mentorship and team discovery | A new batch can find an earlier solution and open its original source after a syllabus change. |

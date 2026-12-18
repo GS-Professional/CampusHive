@@ -1,0 +1,48 @@
+import { it, expect, vi, afterEach } from "vitest";
+import app from "../apps/api/src";
+const env = {
+  WEB_ORIGIN: "https://web.test",
+  SUPABASE_URL: "https://db.test",
+  SUPABASE_PUBLISHABLE_KEY: "public",
+};
+const headers = { Authorization: "Bearer test" };
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+it("requires authentication", async () =>
+  expect((await app.request("/api/me", {}, env)).status).toBe(401));
+it("rejects role injection", async () => {
+  const data = {
+    name: "Test",
+    bio: "",
+    interests: "",
+    batch: "",
+    programme: "",
+    department: "",
+    role: "ta",
+  };
+  expect(
+    (
+      await app.request(
+        "/api/me",
+        { method: "PUT", headers, body: JSON.stringify(data) },
+        env,
+      )
+    ).status,
+  ).toBe(400);
+});
+it("passes caller credentials to PostgREST without leaking upstream errors", async () => {
+  const mock = vi.fn(
+    async () => new Response("private error", { status: 403 }),
+  );
+  vi.stubGlobal("fetch", mock);
+  const res = await app.request("/api/join", { method: "POST", headers }, env);
+  expect(res.status).toBe(403);
+  expect(await res.text()).not.toContain("private error");
+  expect(mock).toHaveBeenCalledWith(
+    new URL("https://db.test/rest/v1/rpc/join_campus"),
+    expect.objectContaining({
+      headers: expect.objectContaining({ authorization: "Bearer test" }),
+    }),
+  );
+});
