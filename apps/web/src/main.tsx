@@ -16,6 +16,7 @@ import {
 import art from "../../../docs/assets/campushive.webp";
 import "./style.css";
 import { lazy, Suspense } from "react";
+const Community = lazy(() => import("./Community"));
 const Board = lazy(() => import("./Board"));
 
 const {
@@ -68,7 +69,7 @@ function App() {
   const [busy, setBusy] = useState(Boolean(client));
   const [error, setError] = useState("");
   const [signed, setSigned] = useState(false);
-  const [board, setBoard] = useState(false);
+  const [tab, setTab] = useState("profile");
   const demo = person?.id === "demo";
   useEffect(() => {
     if (!client) return;
@@ -123,7 +124,7 @@ function App() {
     }
   }
   async function leave() {
-    setBoard(false);
+    setTab("profile");
     if (!demo && client) {
       const { error } = await client.auth.signOut({ scope: "local" });
       if (error) {
@@ -158,19 +159,34 @@ function App() {
           <>
             <nav className="actions" style={{ marginBottom: 24 }}>
               <button
-                className={board ? "" : "plain"}
-                onClick={() => setBoard(true)}
+                className={tab === "board" ? "" : "plain"}
+                onClick={() => setTab("board")}
               >
                 Course feed
               </button>
               <button
-                className={!board ? "" : "plain"}
-                onClick={() => setBoard(false)}
+                className={tab === "profile" ? "" : "plain"}
+                onClick={() => setTab("profile")}
               >
                 Profile
               </button>
+              <button
+                className={tab === "inbox" ? "" : "plain"}
+                onClick={() => setTab("inbox")}
+              >
+                Inbox
+              </button>
             </nav>
-            {board ? (
+            {tab === "inbox" ? (
+              <Suspense fallback={<p>Opening inbox…</p>}>
+                <Community
+                  key={person.id}
+                  user={person}
+                  request={request}
+                  client={client}
+                />
+              </Suspense>
+            ) : tab === "board" ? (
               <Suspense fallback={<p>Opening courses…</p>}>
                 <Board
                   key={person.id}

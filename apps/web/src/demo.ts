@@ -20,6 +20,7 @@ export type Post = Reply & {
   created: string;
 };
 export type Command = {
+  anonymous?: boolean;
   action: string;
   post?: string;
   reply?: string;
@@ -126,7 +127,7 @@ export function localBoard(p: Command, name: string) {
   if (p.action === "publish") {
     posts.unshift({
       id: crypto.randomUUID(),
-      writer: name,
+      writer: p.anonymous ? "Anonymous asker" : name,
       author: "demo",
       created: new Date().toISOString(),
       votes: 0,
@@ -149,7 +150,10 @@ export function localBoard(p: Command, name: string) {
       case "reply":
         t.answers.push({
           id: crypto.randomUUID(),
-          writer: name,
+          writer:
+            t.author === "demo" && t.writer === "Anonymous asker"
+              ? "Anonymous asker"
+              : name,
           body: p.body!,
         });
         t.responses++;

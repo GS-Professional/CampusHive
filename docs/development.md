@@ -90,3 +90,34 @@ The authenticated endpoint `POST /api/board` takes a JSON action. The database r
 Search uses case-insensitive substring matching. Each post can link one PNG, JPEG or PDF. The browser uploads directly under the caller's campus and member IDs. The private bucket caps files at 5 MiB. Only published attachments are readable by members of that institution. Demo files use tab session storage with a 1 MiB limit per file and are also subject to the browser's total quota.
 
 Before a wider rollout, add per-user upload quotas, content inspection and cleanup for uploads left behind when publication fails. File type filters alone do not establish that a file is safe. Course version history, personalized ranking and semantic matching remain future work.
+
+## Communication and moderation
+
+Apply [the community migration](../supabase/migrations/202612180003_community.sql) after the course migration. It adds the private chat bucket and the recipient-only alerts table. When the Supabase Realtime publication exists, the migration adds the alerts table to it. Check that Postgres Changes is enabled for `public.hive_alerts`. Do not publish the private message tables.
+
+The Inbox loads active campus members and the latest 50 notifications. While open it subscribes to alert inserts, fetches fresh data on reconnection and checks again every 30 seconds. An alert contains a label and recipient information. Private message text and attachments are fetched separately. Notifications are in-app only.
+
+The authenticated `POST /api/community` endpoint accepts these actions.
+
+| Action | Input and behavior |
+| --- | --- |
+| inbox, seen | Read the directory and alerts, or mark the caller's alerts read. |
+| request, accept, decline | Pass a peer UUID. Only the recipient can accept or decline. After a decline only the person who declined can initiate a new request. |
+| send, history | Pass a peer UUID. Sending requires text and optionally a chat object path. History returns 100 messages at a time, with an optional offset. |
+| block, unblock | Pass a peer UUID. Blocking stops access to the conversation and files in both directions. A new request and acceptance are required after unblocking. Existing history returns when both agree. |
+| report | Provide a reason and one post, reply or message UUID. A message report shares that message text with campus moderators. |
+| reports, resolve, suspend | Moderators can review same-campus reports and record a decision by report UUID. Suspension disables student membership. A reviewer cannot handle a case they filed or one against themselves. |
+
+Private means access-controlled. The system does not provide end-to-end encryption. Blocking cannot retract downloaded files. Chat files follow the course file types and size caps in a separate bucket. Anonymous questions cannot include attachments because course paths identify uploaders. The author and their follow-up replies appear as “Anonymous asker” to other students. Moderators can see account identifiers on reported items. Administrators with database access can inspect the underlying records.
+
+Per-minute limits are 40 messages, five requests, five reports, 15 blocks and 15 each of posts, replies and answer acceptances. These counters apply to successful RPC operations. They do not limit raw storage uploads. Plan storage quotas and retention for messages, alerts and moderation records before opening registration.
+
+### Hosted acceptance checks
+
+1. Use two approved test accounts and one additional student in the same campus. Accept a request, send a formatted message and file, and verify delivery in a second browser without refreshing.
+2. Reconnect the receiving browser and confirm history and attachment access. Confirm the third account cannot read the messages, alerts or file.
+3. Report one message. With a separate moderator account, confirm only that message appears as evidence, then resolve the report.
+4. Block the sender and verify a new send and file download fail. Unblock and confirm that messaging still requires consent.
+5. Publish an anonymous question and follow up. Inspect the other student's feed and replies for author identifiers. Confirm attachments are unavailable for anonymous questions.
+
+The browser demo uses fictional peers and session storage. It does not send reports, connect to another browser or simulate live delivery. SQL tests use local PostgreSQL with simulated authentication and storage metadata.

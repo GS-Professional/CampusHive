@@ -1,0 +1,73 @@
+.community .columns {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+  gap: 24px;
+  margin-top: 24px;
+}
+.community aside {
+  max-height: 65vh;
+  overflow: auto;
+}
+.community aside button {
+  margin-top: 10px;
+  text-align: left;
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.community aside button span {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.community details {
+  padding: 12px 0;
+  border-bottom: 1px solid #cfd7d1;
+}
+.community summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.community article {
+  padding: 20px;
+}
+.community form {
+  padding: 14px;
+}
+.community input {
+  margin-bottom: 12px;
+}
+.community .history {
+  max-height: 45vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column-reverse;
+}
+.history > div {
+  margin: 6px 0;
+  padding: 12px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.history .mine {
+  background: #def3e9;
+  margin-left: 8%;
+}
+.history .theirs {
+  background: #fff0cc;
+  margin-right: 8%;
+}
+.community .rich {
+  font-size: 16px;
+}
+@media (max-width: 760px) {
+  .community .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .community aside {
+    max-height: 230px;
+  }
+  .community article {
+    padding: 12px;
+  }
+}
