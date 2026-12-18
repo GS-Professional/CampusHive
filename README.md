@@ -1,6 +1,8 @@
 <h1 align="center">CampusHive</h1>
 <p align="center"><strong>Knowledge that stays beyond graduation.</strong></p>
 
+![Two students reviewing an answered question on CampusHive](docs/assets/campushive.webp)
+
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="#architecture">Architecture</a> ·
