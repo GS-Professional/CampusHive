@@ -46,3 +46,18 @@ it("passes caller credentials to PostgREST without leaking upstream errors", asy
     }),
   );
 });
+it("forwards campus feed filters through the authenticated RPC", async () => {
+  const payload = { action: "feed", q: "regression", filter: "saved" };
+  const upstream = vi.fn(async () => Response.json([]));
+  vi.stubGlobal("fetch", upstream);
+  const response = await app.request(
+    "/api/board",
+    { method: "POST", headers, body: JSON.stringify(payload) },
+    env,
+  );
+  expect(await response.json()).toEqual([]);
+  expect(upstream).toHaveBeenCalledWith(
+    new URL("https://db.test/rest/v1/rpc/course_board"),
+    expect.objectContaining({ body: JSON.stringify({ p: payload }) }),
+  );
+});

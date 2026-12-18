@@ -4,8 +4,13 @@
   "type": "module",
   "dependencies": {
     "@supabase/supabase-js": "^2.89.0",
+    "katex": "^0.19.1",
     "lucide-react": "^0.562.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0"
   }
 }

@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import art from "../../../docs/assets/campushive.webp";
 import "./style.css";
+import { lazy, Suspense } from "react";
+const Board = lazy(() => import("./Board"));
 
 const {
   VITE_SUPABASE_URL: url,
@@ -66,12 +68,21 @@ function App() {
   const [busy, setBusy] = useState(Boolean(client));
   const [error, setError] = useState("");
   const [signed, setSigned] = useState(false);
+  const [board, setBoard] = useState(false);
   const demo = person?.id === "demo";
   useEffect(() => {
     if (!client) return;
     let generation = 0;
+    let currentUser: string | undefined;
     const { data } = client.auth.onAuthStateChange((event, session) => {
-      if (event === "TOKEN_REFRESHED" && session) return;
+      // Ignore repeated sign-in notifications when a tab regains focus.
+      if (
+        session &&
+        currentUser === session.user.id &&
+        (event === "SIGNED_IN" || event === "TOKEN_REFRESHED")
+      )
+        return;
+      currentUser = session?.user.id;
       const cycle = ++generation;
       setSigned(Boolean(session));
       setPerson(null);
@@ -112,6 +123,7 @@ function App() {
     }
   }
   async function leave() {
+    setBoard(false);
     if (!demo && client) {
       const { error } = await client.auth.signOut({ scope: "local" });
       if (error) {
@@ -143,12 +155,39 @@ function App() {
         {busy ? (
           <p role="status">Checking your campus membership…</p>
         ) : person ? (
-          <Editor
-            key={person.id}
-            person={person}
-            onChange={setPerson}
-            demo={demo}
-          />
+          <>
+            <nav className="actions" style={{ marginBottom: 24 }}>
+              <button
+                className={board ? "" : "plain"}
+                onClick={() => setBoard(true)}
+              >
+                Course feed
+              </button>
+              <button
+                className={!board ? "" : "plain"}
+                onClick={() => setBoard(false)}
+              >
+                Profile
+              </button>
+            </nav>
+            {board ? (
+              <Suspense fallback={<p>Opening courses…</p>}>
+                <Board
+                  key={person.id}
+                  user={person}
+                  request={request}
+                  client={client}
+                />
+              </Suspense>
+            ) : (
+              <Editor
+                key={person.id}
+                person={person}
+                onChange={setPerson}
+                demo={demo}
+              />
+            )}
+          </>
         ) : !signed ? (
           <>
             <section className="hero">
@@ -190,7 +229,7 @@ function App() {
                 alt="Students discussing a solved course question"
               />
             </section>
-            <small>On the roadmap</small>
+            <small>Campus tools</small>
             <section className="road">
               {(
                 [
@@ -201,14 +240,10 @@ function App() {
                   ],
                   [
                     MessagesSquare,
-                    "PDF discussions",
-                    "Ask about a specific line or equation.",
+                    "Course Q&A",
+                    "Ask a question and accept an answer.",
                   ],
-                  [
-                    Users,
-                    "Peer mentoring",
-                    "Learn from students in earlier batches.",
-                  ],
+                  [Users, "Saved posts", "Bookmark explanations for revision."],
                 ] as const
               ).map(([Icon, title, copy]) => (
                 <article key={title}>

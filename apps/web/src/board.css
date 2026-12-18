@@ -1,0 +1,107 @@
+.board {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 32px;
+}
+.board aside {
+  padding-top: 22px;
+  overflow-wrap: anywhere;
+}
+.board aside button {
+  width: 100%;
+  text-align: left;
+}
+.board h2 {
+  font-size: clamp(32px, 4vw, 46px);
+  margin-right: auto;
+}
+.board .tools {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 24px;
+}
+.board select {
+  padding: 10px;
+  color: inherit;
+  font: inherit;
+  border-radius: 10px;
+  background: white;
+  border: 1px solid #bacbc6;
+  max-width: 100%;
+}
+.board .tools input {
+  flex: 1;
+  min-width: 180px;
+  margin: 0;
+}
+.board article {
+  margin-bottom: 18px;
+  padding: 24px;
+}
+.board fieldset {
+  display: flex;
+  flex-direction: column;
+}
+.board fieldset select {
+  width: 100%;
+}
+.board button {
+  font-size: 14px;
+  padding: 10px 12px;
+}
+.board button[aria-pressed="true"] {
+  background: #ffdf94;
+  color: #123e3c;
+}
+.rich {
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.rich pre {
+  background: #103e3c;
+  color: white;
+  padding: 14px;
+  border-radius: 10px;
+  overflow: auto;
+}
+.rich td,
+.rich th {
+  border: 1px solid #cedbd5;
+  padding: 5px;
+}
+.rich h1,
+.rich h2 {
+  font: 600 1.25rem system-ui;
+}
+.board .reply {
+  border-left: 3px solid #ffbc46;
+  padding: 8px 16px;
+  margin: 16px 0;
+}
+.board article form {
+  padding: 16px;
+  margin-top: 16px;
+}
+@media (max-width: 800px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .board aside {
+    padding: 0;
+  }
+  .board aside button {
+    width: auto;
+    display: inline-block;
+  }
+  .board article {
+    padding: 16px;
+  }
+  .board .actions {
+    gap: 3px;
+  }
+  .board button {
+    padding: 9px;
+  }
+}

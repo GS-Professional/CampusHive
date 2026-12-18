@@ -11,7 +11,7 @@
 
 CampusHive is a campus-only platform for asking questions, sharing course material and learning from earlier batches. Each course has a permanent home where students can find explanations by syllabus topic, follow a discussion on a specific page of a PDF, or ask a classmate for help in private.
 
-> **Phase 1 · Local preview available** — Try the profile editor with fictional data. Institutional sign-in requires a configured Supabase project and an approved email domain. Live verification and deployment are pending.
+> **Phase 2 · Local preview available** — Explore the course feed and profile editor with fictional data. Institutional sign-in requires a configured Supabase project and an approved email domain. Live verification and deployment are pending.
 
 ## Run the demo
 
@@ -22,7 +22,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local URL and choose **Explore demo**. Edit your profile, preview changes and save them in the current tab. See [development and verification](docs/development.md) for database setup, OAuth and tests.
+Open the local URL and choose **Explore demo**. Choose **Course feed** and open Machine Learning. Expand the likelihood question, accept the suggested answer, then search for “strictly increasing” to find it again. You can also publish a Markdown post, preview equations, vote and bookmark. Demo changes stay in the current tab. See [development and verification](docs/development.md) for database setup, OAuth and tests.
 
 ## How a question becomes a course resource
 
@@ -132,13 +132,13 @@ A replacement PDF gets a new version. Existing annotations stay on the original 
 
 ## Implementation tracker
 
-**Next milestone** — Verify sign-in and profile persistence with a live test institution. The responsive editor, Hono endpoints and membership migration are implemented. Local tests cover profile ownership and campus isolation.
+**Next milestone** — Verify institutional sign-in, cross-account Q&A and private file downloads against a hosted test project. Local tests cover the database policies, API and desktop and mobile workflows.
 
 | Phase | Status | Scope | Completion check |
 | --- | --- | --- | --- |
 | 0 · Project brief | Complete | Product scope, concept artwork, architecture and roadmap | A contributor can identify the first milestone and its acceptance criteria. |
 | 1 · Foundation | Live verification pending | Workspace, schema, migrations, authentication, profiles, roles and responsive layout | A verified student can sign in and edit a profile. Automated tests reject cross-campus access. |
-| 2 · Course Q&A | Planned | Hubs, topic pages, posts, answers, votes, rich text, attachments, feed, bookmarks and keyword search | A second student can find a question, answer it and retrieve the accepted solution by topic. |
+| 2 · Course Q&A | Implemented locally, hosted checks pending | Hubs, topic filters, posts, answers, votes, rich text, attachments, feed, bookmarks and keyword search | A second student can find a question, answer it and retrieve the accepted solution by topic. |
 | 3 · Communication | Planned | Chat requests, private files, notifications, aliases, reports and blocking | Two consenting users can reconnect and recover messages. A third user cannot read the chat or its files. |
 | 4 · Academic tools | Planned | PDF discussions, revision mode, content history, semantic suggestions, staff endorsements, mentorship and team discovery | A new batch can find an earlier solution and open its original source after a syllabus change. |
 | 5 · Collaboration and release | Planned | Live rooms, installable app, themes, accessibility, performance, demo data and deployment | Two clients can collaborate, the public demo is isolated and the end-to-end test suite passes. |

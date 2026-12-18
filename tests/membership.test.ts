@@ -103,3 +103,78 @@ it("prevents suspended accounts from rejoining", async () => {
     /Campus access/,
   );
 });
+
+async function board(p: object) {
+  return (
+    await db.query<{ value: any }>("select public.course_board($1) as value", [
+      JSON.stringify(p),
+    ])
+  ).rows[0].value;
+}
+it("runs a cross-batch thread and protects files, marks and answer acceptance", async () => {
+  await db.exec(`reset role;create schema storage;
+ create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+ create table storage.objects(bucket_id text,name text);
+ alter table storage.objects enable row level security;
+ grant usage on schema storage to authenticated;
+ grant select,insert on storage.objects to authenticated;`);
+  await db.exec(
+    readFileSync("supabase/migrations/202612180002_courses.sql", "utf8"),
+  );
+  await db.exec(
+    `insert into hive.courses values ('${user(7)}','${user(8)}','ML','Learning',array['MLE']);`,
+  );
+  await login(1);
+  const course = (await board({ action: "courses" }))[0].id;
+  const attachment = [user(8), user(1), user(7) + ".pdf"].join("/");
+  await db.query("insert into storage.objects values('course-files',$1)", [
+    attachment,
+  ]);
+  const files = async () =>
+    (await db.query("select * from storage.objects")).rows;
+  expect(await files()).toHaveLength(0);
+  const draft = {
+    action: "publish",
+    course,
+    topic: "MLE",
+    kind: "question",
+    title: "Log?",
+    body: "Why?",
+    attachment,
+  };
+  await expect(board({ ...draft, topic: "Wrong" })).rejects.toThrow();
+  const post = (await board(draft)).id;
+  await login(2);
+  expect(await files()).toHaveLength(1);
+  await expect(board(draft)).rejects.toThrow();
+  await board({ action: "reply", post, body: "Strictly increasing" });
+  const reply = (await board({ action: "replies", post }))[0].id;
+  await expect(board({ action: "accept", post, reply })).rejects.toThrow();
+  for (const action of ["vote", "save", "vote"])
+    await board({ action, post, enabled: true });
+  expect((await board({ action: "feed", filter: "saved" }))[0].votes).toBe(1);
+  await login(1);
+  expect(await board({ action: "feed", filter: "saved" })).toEqual([]);
+  const other = (await board({ ...draft, title: "Next", attachment: null })).id;
+  await expect(
+    board({ action: "accept", post: other, reply }),
+  ).rejects.toThrow();
+  await board({ action: "accept", post, reply });
+  expect(
+    (await board({ action: "feed", q: "INCREASING", topic: "MLE" }))[0]
+      .accepted,
+  ).toEqual(reply);
+  await login(3);
+  expect(await board({ action: "feed" })).toEqual([]);
+  expect(await files()).toHaveLength(0);
+  await expect(
+    db.query("insert into storage.objects values('course-files',$1)", [
+      attachment,
+    ]),
+  ).rejects.toThrow();
+  for (const action of ["reply", "save", "vote", "replies", "accept"])
+    await expect(
+      board({ action, post, reply, body: "Hi", enabled: true }),
+    ).rejects.toThrow();
+  await expect(board({ ...draft, attachment: null })).rejects.toThrow();
+});
