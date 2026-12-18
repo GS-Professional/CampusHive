@@ -1,0 +1,9 @@
+{
+  "name": "@hive/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "hono": "^4.11.0",
+    "zod": "^4.2.0"
+  }
+}
