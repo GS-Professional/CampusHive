@@ -17,6 +17,7 @@ import art from "../../../docs/assets/campushive.webp";
 import "./style.css";
 import { lazy, Suspense } from "react";
 const Community = lazy(() => import("./Community"));
+const Opportunities = lazy(() => import("./Opportunities"));
 const Board = lazy(() => import("./Board"));
 
 const {
@@ -176,8 +177,23 @@ function App() {
               >
                 Inbox
               </button>
+              <button
+                className={tab === "teams" ? "" : "plain"}
+                onClick={() => setTab("teams")}
+              >
+                Mentors & teams
+              </button>
             </nav>
-            {tab === "inbox" ? (
+            {tab === "teams" ? (
+              <Suspense fallback={<p>Loading directory…</p>}>
+                <Opportunities
+                  key={person.id}
+                  user={person}
+                  request={request}
+                  client={client}
+                />
+              </Suspense>
+            ) : tab === "inbox" ? (
               <Suspense fallback={<p>Opening inbox…</p>}>
                 <Community
                   key={person.id}

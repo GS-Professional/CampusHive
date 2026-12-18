@@ -82,3 +82,22 @@ it("routes messages through the community RPC and preserves rate limits", async 
     expect.objectContaining({ method: "POST" }),
   );
 });
+it("reports optimistic edit conflicts without exposing SQL", async () => {
+  const mock = vi.fn(async () => new Response("db internals", { status: 409 }));
+  vi.stubGlobal("fetch", mock);
+  const result = await app.request(
+    "/api/academic",
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "edit", version: 1 }),
+    },
+    env,
+  );
+  expect(result.status).toBe(409);
+  expect(await result.text()).not.toContain("db internals");
+  expect(mock).toHaveBeenCalledWith(
+    new URL("https://db.test/rest/v1/rpc/academic"),
+    expect.objectContaining({ method: "POST" }),
+  );
+});

@@ -1,12 +1,12 @@
+import { academic } from "./academic";
+import { Study, Editions, Suggestions } from "./Study";
+import { lazy, Suspense } from "react";
+const Reader = lazy(() => import("./Reader"));
 import { files } from "./files";
 import Report from "./Report";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import Markdown from "react-markdown";
-import gfm from "remark-gfm";
-import math from "remark-math";
-import katex from "rehype-katex";
-import "katex/dist/katex.min.css";
+import { Rich } from "./Rich";
 import {
   Bookmark,
   ArrowBigUp,
@@ -24,27 +24,6 @@ import {
 } from "./demo";
 import "./board.css";
 
-export function Rich({ text }: { text: string }) {
-  return (
-    <div className="rich">
-      <Markdown
-        skipHtml
-        remarkPlugins={[gfm, math]}
-        rehypePlugins={[[katex, { trust: false, maxSize: 12, maxExpand: 500 }]]}
-        components={{
-          img: () => null,
-          a: (props) => (
-            <a href={props.href} rel="noreferrer" target="_blank">
-              {props.children}
-            </a>
-          ),
-        }}
-      >
-        {text}
-      </Markdown>
-    </div>
-  );
-}
 function Message({ label }: { label: string }) {
   const [body, setBody] = useState("");
   const [preview, setPreview] = useState(false);
@@ -74,7 +53,13 @@ function Message({ label }: { label: string }) {
   );
 }
 export type Props = {
-  user: { id: string; name: string; campus?: string; institution: string };
+  user: {
+    id: string;
+    name: string;
+    campus?: string;
+    role?: string;
+    institution: string;
+  };
   client: SupabaseClient | null;
   request: (path: string, method: string, body: object) => Promise<unknown>;
 };
@@ -95,7 +80,24 @@ export default function Board({ user, client, request }: Props) {
   const [error, fail] = useState("");
   const [revision, refresh] = useState(0);
   const selected = courses.find((c) => c.id === course);
-  const { upload, download } = files(
+  const [pdf, view] = useState("");
+  const [title, draft] = useState("");
+  const [badges, mark] = useState<string[]>([]);
+  const ask = academic(user, request);
+  useEffect(() => {
+    let active = true;
+    mark([]);
+    if (thread)
+      ask<string[]>("badges", { post: thread })
+        .then((rows) => {
+          if (active) mark(rows);
+        })
+        .catch((e) => fail(e.message));
+    return () => {
+      active = false;
+    };
+  }, [thread, revision]);
+  const { upload, download, read } = files(
     client,
     demo,
     false,
@@ -216,6 +218,7 @@ export default function Board({ user, client, request }: Props) {
               onClick={() => {
                 if (!course && !writing) choose(courses[0].id);
                 reset();
+                draft("");
                 write(!writing);
                 mask(false);
                 setKind("question");
@@ -248,8 +251,8 @@ export default function Board({ user, client, request }: Props) {
                 await run({
                   action: "publish",
                   anonymous,
-                  kind: String(data.get("kind")),
-                  title,
+                  kind: kind === "paper" ? "note" : kind,
+                  title: kind === "paper" ? "[PYQ] " + title : title,
                   body,
                   course,
                   topic: String(data.get("topic")),
@@ -294,6 +297,7 @@ export default function Board({ user, client, request }: Props) {
                 >
                   <option value="question">Question</option>
                   <option value="note">Knowledge post</option>
+                  <option value="paper">Previous exam paper</option>
                 </select>
               </label>
               <label>
@@ -310,8 +314,21 @@ export default function Board({ user, client, request }: Props) {
               </label>
               <label>
                 Title
-                <input required name="title" maxLength={160} />
+                <input
+                  required
+                  name="title"
+                  maxLength={kind === "paper" ? 154 : 160}
+                  onChange={(e) => draft(e.target.value)}
+                />
               </label>
+              {kind === "question" && title.trim().length > 2 && (
+                <Suggestions
+                  key={course}
+                  ask={ask}
+                  course={course}
+                  title={title}
+                />
+              )}
               <Message label="Message" />
               {kind === "question" && (
                 <label>
@@ -345,6 +362,19 @@ export default function Board({ user, client, request }: Props) {
           </form>
         ) : (
           <>
+            {selected && (
+              <Study
+                key={course + ":" + revision}
+                ask={ask}
+                course={selected}
+                go={(topic, filter, query = "") => {
+                  setTopic(topic);
+                  setFilter(filter);
+                  search(query);
+                  reset();
+                }}
+              />
+            )}
             <div className="tools">
               <input
                 type="search"
@@ -366,6 +396,9 @@ export default function Board({ user, client, request }: Props) {
                   }}
                 >
                   <option value="">All topics</option>
+                  {topic && !selected.topics.includes(topic) && (
+                    <option>{topic}</option>
+                  )}
                   {selected.topics.map((t) => (
                     <option key={t}>{t}</option>
                   ))}
@@ -421,6 +454,31 @@ export default function Board({ user, client, request }: Props) {
                   {t.writer} · {new Date(t.created).toLocaleDateString()}
                 </span>
                 <Rich text={t.body} />
+                <Editions
+                  ask={ask}
+                  post={t}
+                  own={t.author === user.id}
+                  refresh={() => refresh((n) => n + 1)}
+                />
+                {t.attachment?.endsWith(".pdf") && (
+                  <>
+                    <button
+                      className="plain"
+                      onClick={() => view(pdf === t.id ? "" : t.id)}
+                    >
+                      {pdf === t.id ? "Close PDF" : "Annotate PDF"}
+                    </button>
+                    {pdf === t.id && (
+                      <Suspense fallback={<p>Opening PDF…</p>}>
+                        <Reader
+                          ask={ask}
+                          post={t.id}
+                          read={() => read(t.attachment!)}
+                        />
+                      </Suspense>
+                    )}
+                  </>
+                )}
                 {t.author !== user.id && (
                   <Report
                     demo={demo}
@@ -478,6 +536,27 @@ export default function Board({ user, client, request }: Props) {
                       <div className="reply" key={r.id}>
                         <strong>{r.writer}</strong>
                         <Rich text={r.body} />
+                        {badges.includes(r.id) && (
+                          <span className="badge">Staff endorsed</span>
+                        )}
+                        {(user.role === "ta" || user.role === "faculty") && (
+                          <button
+                            className="plain"
+                            onClick={() =>
+                              perform(async () => {
+                                await ask("endorse", {
+                                  reply: r.id,
+                                  post: t.id,
+                                  enabled: !badges.includes(r.id),
+                                });
+                              })
+                            }
+                          >
+                            {badges.includes(r.id)
+                              ? "Withdraw endorsement"
+                              : "Endorse answer"}
+                          </button>
+                        )}
                         <Report
                           demo={demo}
                           request={request}

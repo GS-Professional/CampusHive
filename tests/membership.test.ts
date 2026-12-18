@@ -59,6 +59,9 @@ beforeAll(async () => {
   await db.exec(
     readFileSync("supabase/migrations/202612180003_community.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/202612180004_academics.sql", "utf8"),
+  );
 }, 30000);
 afterAll(() => db.close());
 it("shows campus peers but hides other campuses in RPC and direct queries", async () => {
@@ -310,3 +313,126 @@ it("enforces transactional rate limits for successful actions", async () => {
   );
   await db.exec("rollback");
 });
+async function academic(action: string, data: object = {}) {
+  return (
+    await db.query<{ v: any }>("select public.academic($1) v", [
+      JSON.stringify({ action, ...data }),
+    ])
+  ).rows[0].v;
+}
+it("keeps revision progress private and earlier syllabi discoverable", async () => {
+  const course = user(7);
+  await login(1);
+  await academic("progress", { course, topic: "MLE", enabled: true });
+  expect((await academic("study", { course })).done).toEqual(["MLE"]);
+  await login(2);
+  expect((await academic("study", { course })).done).toEqual([]);
+  await db.exec(
+    `reset role;update hive.courses set topics=array['MLE','PCA'] where id='${course}'`,
+  );
+  await login(1);
+  expect(
+    (await academic("study", { course })).versions.map((v: any) => v.topics),
+  ).toEqual([["MLE", "PCA"], ["MLE"]]);
+  await login(3);
+  await expect(academic("candidates", { course })).rejects.toThrow();
+  await expect(academic("study", { course })).rejects.toThrow();
+});
+it("isolates PDF notes, validates anchors and enforces versioned editing", async () => {
+  await login(1);
+  const attachment = user(8) + "/" + user(1) + "/" + user(5) + ".pdf";
+  await db.query("insert into storage.objects values('course-files',$1)", [
+    attachment,
+  ]);
+  const { id: post } = await board({
+    action: "publish",
+    course: user(7),
+    kind: "note",
+    title: "Source",
+    body: "Original",
+    topic: "MLE",
+    attachment,
+  });
+  const anchor = {
+    post,
+    page: 1,
+    x: 100,
+    y: 100,
+    w: 200,
+    h: 400,
+    body: "Proof?",
+    private: true,
+  };
+  await academic("annotate", anchor);
+  await academic("annotate", { ...anchor, private: false });
+  await expect(academic("annotate", { ...anchor, w: 9999 })).rejects.toThrow();
+  const pins = await academic("pins", anchor);
+  expect(pins.length).toBe(2);
+  await academic("edit", { post, version: 1, body: "Changed" });
+  await expect(
+    academic("edit", { post, version: 1, body: "Lost" }),
+  ).rejects.toThrow();
+  await login(2);
+  expect((await academic("preview", { post })).body).toBe("Changed");
+  expect((await academic("history", { post })).edits[0].body).toBe("Original");
+  await expect(
+    academic("edit", { post, version: 2, body: "Rejected" }),
+  ).rejects.toThrow();
+  expect((await academic("pins", anchor)).length).toBe(1);
+  await expect(
+    academic("respond", { ...anchor, parent: pins[0].id }),
+  ).rejects.toThrow();
+  await academic("respond", { ...anchor, parent: pins[1].id });
+  expect((await academic("pins", anchor)).length).toBe(2);
+  await login(3);
+  await expect(academic("pins", anchor)).rejects.toThrow();
+  await expect(academic("history", { post })).rejects.toThrow();
+});
+it("restricts endorsements to staff and keeps them separate from acceptance", async () => {
+  await login(1);
+  const { id: post } = await board({
+    action: "publish",
+    course: user(7),
+    topic: "MLE",
+    kind: "question",
+    title: "MLE",
+    body: "Question",
+  });
+  await board({ action: "reply", post, body: "Answer" });
+  const reply = (await board({ action: "replies", post }))[0].id;
+  await login(2);
+  await expect(
+    academic("endorse", { post, reply, enabled: true }),
+  ).rejects.toThrow();
+  await db.exec(
+    `reset role;update hive.members set role='ta' where id='${user(2)}'`,
+  );
+  await login(2);
+  await academic("endorse", { post, reply, enabled: true });
+  expect(await academic("badges", { post })).toEqual([reply]);
+  await expect(board({ action: "accept", reply, post })).rejects.toThrow();
+});
+it.each(["mentor", "project"])(
+  "limits %s requests to peers and decisions to owners",
+  async (kind) => {
+    await login(1);
+    await academic("list", { kind, title: "Test", details: "Friday" });
+    const listing = (await academic("directory")).find(
+      (l: any) => l.kind === kind,
+    ).id;
+    await login(3);
+    expect(await academic("directory")).toEqual([]);
+    await expect(academic("apply", { listing })).rejects.toThrow();
+    await login(2);
+    await academic("apply", { listing });
+    const decision = { listing, applicant: user(2), status: "accepted" };
+    await expect(academic("decide", decision)).rejects.toThrow();
+    await login(1);
+    await academic("decide", decision);
+    await academic("availability", { listing, enabled: false });
+    await login(2);
+    expect(
+      (await academic("directory")).find((l: any) => l.id === listing).status,
+    ).toBe("accepted");
+  },
+);

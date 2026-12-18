@@ -1,0 +1,76 @@
+.study {
+  background: #fff4d9;
+  border: 1px solid #ebd8ae;
+  border-radius: 16px;
+  padding: 15px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.study summary,
+.edits summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.study progress {
+  accent-color: #146b59;
+  width: 100%;
+  margin: 14px 0;
+}
+.study input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  display: inline;
+  margin: 0 10px 0 0;
+  accent-color: #146b59;
+}
+.study .actions {
+  border-top: 1px solid #ead9ad;
+  padding: 8px 0;
+}
+.study label {
+  margin-right: auto;
+}
+.listings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.listings p,
+.edits p {
+  white-space: pre-wrap;
+}
+.edits {
+  font-size: 14px;
+  margin: 12px 0;
+}
+.pdfarea {
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+}
+.pdfarea canvas {
+  display: block;
+  width: 100%;
+}
+.pdfarea span {
+  position: absolute;
+  background: #ffba3044;
+  border: 2px solid #ad6111;
+  pointer-events: none;
+}
+.pdfarea .selection {
+  border-color: #006056;
+  background: #00ab8433;
+}
+.reader {
+  margin-top: 14px;
+}
+.reader .actions {
+  margin: 10px 0;
+}
+.reader input[type="checkbox"] {
+  display: inline;
+  width: auto;
+}

@@ -35,7 +35,7 @@ export type Command = {
   kind?: string;
   attachment?: string;
 };
-const courses: Course[] = [
+export const courses: Course[] = [
   {
     id: "ml",
     code: "CS501",
@@ -50,7 +50,7 @@ const courses: Course[] = [
   },
 ];
 type Thread = Post & { answers: Reply[] };
-function seed(): Thread[] {
+export function seed(): Thread[] {
   const defaults = {
     kind: "question",
     author: "peer",
